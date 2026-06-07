@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StickerDrop — Custom Stickers</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=DM+Sans:wght@400;500&display=swap" rel="stylesheet">
+<!-- Stripe.js -->
+<script src="https://js.stripe.com/v3/"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#F7F5F0;--surface:#FFFFFF;--ink:#111;--muted:#777;
+  --accent:#E8390E;--accent2:#FFD600;--border:#E5E2DA;
+  --radius:12px;--font-head:'Syne',sans-serif;--font-body:'DM Sans',sans-serif;
+}
+body{font-family:var(--font-body);background:var(--bg);color:var(--ink);min-height:100vh}
+nav{background:var(--ink);color:#fff;padding:0 1.5rem;display:flex;align-items:center;justify-content:space-between;height:54px;position:sticky;top:0;z-index:200}
+.logo{font-family:var(--font-head);font-weight:800;font-size:1.25rem;letter-spacing:-0.5px}
+.logo span{color:var(--accent2)}
+.cart-btn{background:var(--accent);color:#fff;border:none;padding:7px 16px;border-radius:999px;font-family:var(--font-body);font-size:0.88rem;cursor:pointer;display:flex;align-items:center;gap:6px;font-weight:500}
+.cart-count{background:#fff;color:var(--accent);border-radius:50%;width:19px;height:19px;display:flex;align-items:center;justify-content:center;font-size:0.72rem;font-weight:700}
+.tabs{display:flex;border-bottom:2px solid var(--border);background:var(--surface);padding:0 1.5rem;overflow-x:auto}
+.tab{font-family:var(--font-head);font-size:0.88rem;font-weight:700;padding:0.9rem 1.2rem;cursor:pointer;border:none;background:none;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-2px;white-space:nowrap;transition:all 0.18s}
+.tab.active{color:var(--ink);border-bottom-color:var(--accent)}
+.page{display:none;padding:1.5rem}
+.page.active{display:block}
+
+/* Hero */
+.hero{background:var(--ink);color:#fff;border-radius:var(--radius);padding:2.5rem 2rem;margin-bottom:1.5rem;position:relative;overflow:hidden}
+.hero::before{content:'';position:absolute;right:-50px;top:-50px;width:240px;height:240px;border-radius:50%;background:var(--accent);opacity:0.13}
+.hero-badge{display:inline-block;background:var(--accent2);color:var(--ink);font-size:0.72rem;font-weight:700;font-family:var(--font-head);padding:4px 12px;border-radius:999px;margin-bottom:0.9rem;text-transform:uppercase;letter-spacing:1px}
+.hero h1{font-family:var(--font-head);font-size:2.2rem;font-weight:800;line-height:1.1;margin-bottom:0.6rem}
+.hero p{color:#aaa;max-width:400px;line-height:1.6;font-size:0.93rem}
+.hero-cta{margin-top:1.2rem;display:flex;gap:0.8rem;flex-wrap:wrap}
+.btn-primary{background:var(--accent);color:#fff;border:none;padding:11px 24px;border-radius:999px;font-family:var(--font-body);font-weight:500;font-size:0.92rem;cursor:pointer;transition:transform 0.15s}
+.btn-primary:hover{transform:scale(1.03)}
+.btn-outline{background:transparent;color:#fff;border:1.5px solid rgba(255,255,255,0.3);padding:11px 24px;border-radius:999px;font-family:var(--font-body);font-weight:500;font-size:0.92rem;cursor:pointer}
+.btn-outline:hover{border-color:#fff}
+.product-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:1rem;margin-bottom:1.5rem}
+.product-card{background:var(--surface);border:1.5px solid var(--border);border-radius:var(--radius);padding:1.2rem;text-align:center;cursor:pointer;transition:all 0.18s}
+.product-card:hover{border-color:var(--accent);transform:translateY(-2px)}
+.product-thumb{margin:0 auto 0.8rem}
+
+/* Designer */
+.designer-grid{display:grid;grid-template-columns:1fr 320px;gap:1.2rem;align-items:start}
+.canvas-area{background:var(--surface);border:1.5px solid var(--border);border-radius:var(--radius);padding:1.5rem;display:flex;flex-direction:column;align-items:center;gap:1.2rem}
+.canvas-tools{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.tool-btn{background:var(--bg);border:1.5px solid var(--border);padding:7px 13px;border-radius:8px;font-family:var(--font-body);font-size:0.82rem;cursor:pointer;transition:all 0.15s;font-weight:500}
+.tool-btn.active,.tool-btn:hover{background:var(--ink);color:#fff;border-color:var(--ink)}
+.canvas-wrap{position:relative}
+#sticker-canvas{border:2px dashed #ccc;border-radius:8px;cursor:crosshair;background:#fff;max-width:100%;touch-action:none;display:block}
+.text-layer{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);pointer-events:none;font-family:var(--font-head);font-weight:800;text-align:center;white-space:pre;max-width:90%}
+.upload-zone{width:100%;border:2px dashed var(--border);border-radius:10px;padding:1.5rem;text-align:center;cursor:pointer;transition:all 0.18s;background:var(--bg)}
+.upload-zone:hover{border-color:var(--accent);background:#fff}
+.upload-zone input{display:none}
+.panel{background:var(--surface);border:1.5px solid var(--border);border-radius:var(--radius);padding:1.2rem}
+.panel h3{font-family:var(--font-head);font-weight:700;font-size:0.95rem;margin-bottom:1rem}
+.form-group{margin-bottom:1rem}
+.form-group:last-child{margin-bottom:0}
+.form-group label{display:block;font-size:0.8rem;color:var(--muted);margin-bottom:5px;font-weight:500}
+.form-group input[type=text],.form-group select{width:100%;padding:9px 11px;border:1.5px solid var(--border);border-radius:8px;font-family:var(--font-body);font-size:0.88rem;background:var(--bg);outline:none;transition:border 0.15s}
+.form-group input:focus,.form-group select:focus{border-color:var(--ink)}
+.color-row{display:flex;gap:7px;flex-wrap:wrap}
+.color-swatch{width:27px;height:27px;border-radius:50%;cursor:pointer;border:2px solid transparent;transition:all 0.15s}
+.color-swatch.active{border-color:var(--ink);transform:scale(1.18)}
+.size-pills{display:flex;gap:7px;flex-wrap:wrap}
+.size-pill{background:var(--bg);border:1.5px solid var(--border);padding:7px 14px;border-radius:999px;font-size:0.82rem;cursor:pointer;transition:all 0.15s;font-weight:500}
+.size-pill.active{background:var(--ink);color:#fff;border-color:var(--ink)}
+.shape-btns{display:flex;gap:8px}
+.shape-btn{flex:1;padding:10px;border:1.5px solid var(--border);border-radius:8px;cursor:pointer;background:var(--bg);font-family:var(--font-body);font-size:0.82rem;font-weight:500;transition:all 0.15s;display:flex;flex-direction:column;align-items:center;gap:5px}
+.shape-btn.active,.shape-btn:hover{border-color:var(--ink);background:var(--ink);color:#fff}
+.shape-preview{width:30px;height:30px;background:var(--accent)}
+.shape-preview.circle{border-radius:50%}
+.shape-preview.rect{border-radius:3px}
+.price-display{background:var(--bg);border-radius:8px;padding:0.9rem;text-align:center;margin-bottom:0.9rem}
+.price-big{font-family:var(--font-head);font-size:1.7rem;font-weight:800}
+.price-sub{font-size:0.78rem;color:var(--muted);margin-top:2px}
+.add-cart-btn{width:100%;padding:13px;background:var(--accent);color:#fff;border:none;border-radius:999px;font-family:var(--font-head);font-weight:700;font-size:0.95rem;cursor:pointer;transition:transform 0.15s}
+.add-cart-btn:hover{transform:scale(1.02)}
+.range-row{display:flex;align-items:center;gap:9px}
+.range-row input[type=range]{flex:1}
+.range-val{font-weight:700;font-size:0.88rem;min-width:26px;text-align:right}
+.qty-ctrl{display:flex;align-items:center;gap:8px}
+.qty-btn{width:28px;height:28px;border:1.5px solid var(--border);border-radius:50%;background:var(--bg);cursor:pointer;font-size:1rem;display:flex;align-items:center;justify-content:center;font-weight:700;line-height:1}
+.qty-btn:hover{border-color:var(--ink)}
+.qty-val{font-weight:700;font-size:0.95rem;min-width:24px;text-align:center}
+.divider{display:flex;align-items:center;gap:0.8rem;margin:0.5rem 0;color:var(--muted);font-size:0.8rem;width:100%}
+.divider::before,.divider::after{content:'';flex:1;height:1px;background:var(--border)}
+
+/* Gallery */
+.gallery-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:1rem}
+.gallery-card{background:var(--surface);border:1.5px solid var(--border);border-radius:var(--radius);overflow:hidden;cursor:pointer;transition:all 0.18s}
+.gallery-card:hover{border-color:var(--accent);transform:translateY(-2px)}
+.gallery-thumb{width:100%;aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:2.5rem}
+.gallery-info{padding:0.7rem 0.9rem}
+.gallery-info h4{font-family:var(--font-head);font-weight:700;font-size:0.88rem}
+.gallery-info p{font-size:0.75rem;color:var(--muted)}
+.gallery-badge{display:inline-block;background:var(--accent2);color:var(--ink);font-size:0.68rem;font-weight:700;padding:2px 8px;border-radius:999px;margin-bottom:6px}
+
+/* Cart */
+.cart-empty{text-align:center;padding:3.5rem 2rem;color:var(--muted)}
+.cart-items{display:flex;flex-direction:column;gap:0.9rem;margin-bottom:1.5rem}
+.cart-item{background:var(--surface);border:1.5px solid var(--border);border-radius:var(--radius);padding:1rem;display:flex;gap:0.9rem;align-items:center}
+.cart-thumb-img{width:60px;height:60px;border-radius:8px;object-fit:cover;flex-shrink:0;border:1.5px solid var(--border)}
+.cart-info{flex:1}
+.cart-info h4{font-family:var(--font-head);font-weight:700;font-size:0.9rem;margin-bottom:3px}
+.cart-info p{font-size:0.78rem;color:var(--muted)}
+.cart-price{font-family:var(--font-head);font-weight:800;font-size:1.05rem;white-space:nowrap}
+.cart-remove{background:none;border:none;color:var(--muted);cursor:pointer;font-size:1.1rem;padding:4px}
+.cart-remove:hover{color:var(--accent)}
+.cart-summary{background:var(--surface);border:1.5px solid var(--border);border-radius:var(--radius);padding:1.4rem}
+.summary-row{display:flex;justify-content:space-between;margin-bottom:9px;font-size:0.88rem}
+.summary-row.total{font-family:var(--font-head);font-weight:800;font-size:1.05rem;border-top:1.5px solid var(--border);padding-top:11px;margin-top:3px}
+.checkout-btn{width:100%;margin-top:1rem;padding:14px;background:var(--ink);color:#fff;border:none;border-radius:999px;font-family:var(--font-head);font-weight:700;font-size:0.95rem;cursor:pointer;transition:background 0.15s}
+.checkout-btn:hover{background:#333}
+.success-banner{background:#E8F5E9;border:1.5px solid #A5D6A7;border-radius:var(--radius);padding:0.9rem 1.2rem;margin-bottom:1.2rem;font-size:0.88rem;color:#2E7D32;display:none}
+.error-banner{background:#FFEBEE;border:1.5px solid #EF9A9A;border-radius:var(--radius);padding:0.9rem 1.2rem;margin-bottom:1rem;font-size:0.88rem;color:#C62828;display:none}
+
+/* Stripe modal */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:999;display:none;align-items:center;justify-content:center;padding:1rem}
+.modal-overlay.open{display:flex}
+.modal{background:var(--surface);border-radius:var(--radius);padding:2rem;max-width:480px;width:100%;position:relative;max-height:90vh;overflow-y:auto}
+.modal h2{font-family:var(--font-head);font-weight:800;font-size:1.3rem;margin-bottom:0.3rem}
+.modal .sub{font-size:0.83rem;color:var(--muted);margin-bottom:1.2rem}
+.stripe-badge{display:flex;align-items:center;gap:6px;font-size:0.78rem;color:var(--muted);margin-bottom:1.2rem}
+.stripe-badge .pill{background:#635BFF;color:#fff;font-size:0.72rem;font-weight:700;padding:2px 8px;border-radius:999px}
+.field-group{margin-bottom:0.9rem}
+.field-group label{display:block;font-size:0.8rem;color:var(--muted);margin-bottom:5px;font-weight:500}
+.field-group input{width:100%;padding:10px 12px;border:1.5px solid var(--border);border-radius:8px;font-family:var(--font-body);font-size:0.9rem;background:var(--bg);outline:none;transition:border 0.15s}
+.field-group input:focus{border-color:#635BFF;box-shadow:0 0 0 3px rgba(99,91,255,0.12)}
+/* Stripe Payment Element mount point */
+#payment-element{border:1.5px solid var(--border);border-radius:8px;padding:12px;background:var(--bg);min-height:60px;margin-bottom:0.9rem}
+.stripe-pay-btn{width:100%;padding:14px;background:#635BFF;color:#fff;border:none;border-radius:999px;font-family:var(--font-head);font-weight:700;font-size:0.95rem;cursor:pointer;margin-top:0.5rem;transition:opacity 0.15s;display:flex;align-items:center;justify-content:center;gap:8px}
+.stripe-pay-btn:hover{opacity:0.9}
+.stripe-pay-btn:disabled{opacity:0.6;cursor:not-allowed}
+.stripe-note{font-size:0.75rem;color:var(--muted);text-align:center;margin-top:0.8rem}
+.modal-close{position:absolute;top:1rem;right:1rem;background:none;border:none;font-size:1.3rem;cursor:pointer;color:var(--muted);line-height:1}
+.modal-close:hover{color:var(--ink)}
+.order-success{text-align:center;padding:1.5rem 0}
+.order-success .check{font-size:3rem;margin-bottom:1rem}
+.order-success h3{font-family:var(--font-head);font-weight:800;font-size:1.3rem;margin-bottom:0.5rem}
+.order-success p{color:var(--muted);font-size:0.88rem;line-height:1.6}
+.spinner{width:18px;height:18px;border:2px solid rgba(255,255,255,0.4);border-top-color:#fff;border-radius:50%;animation:spin 0.7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+@media(max-width:680px){
+  .designer-grid{grid-template-columns:1fr}
+  .hero h1{font-size:1.7rem}
+}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="logo">Sticker<span>Drop</span></div>
+  <button class="cart-btn" onclick="showTab('cart')">🛒 Cart <span class="cart-count" id="cart-count">0</span></button>
+</nav>
+
+<div class="tabs">
+  <button class="tab active" onclick="showTab('home')">Home</button>
+  <button class="tab" onclick="showTab('gallery')">Gallery</button>
+  <button class="tab" onclick="showTab('design')">Design Studio</button>
+  <button class="tab" onclick="showTab('cart')">My Cart</button>
+</div>
+
+<!-- HOME -->
+<div class="page active" id="page-home">
+  <div class="hero">
+    <div class="hero-badge">✦ Custom Stickers</div>
+    <h1>Your design.<br>Stuck everywhere.</h1>
+    <p>Upload your art, choose from our gallery, or draw from scratch. Premium waterproof vinyl, shipped in days.</p>
+    <div class="hero-cta">
+      <button class="btn-primary" onclick="showTab('design')">Start Designing →</button>
+      <button class="btn-outline" onclick="showTab('gallery')">Browse Gallery</button>
+    </div>
+  </div>
+  <div class="product-grid">
+    <div class="product-card" onclick="setShape('circle');showTab('design')">
+      <div class="product-thumb" style="width:60px;height:60px;border-radius:50%;background:var(--accent)"></div>
+      <div style="font-family:var(--font-head);font-weight:700;font-size:0.9rem">Circle Stickers</div>
+      <div style="font-size:0.78rem;color:var(--muted);margin-top:3px">From $2.99 each</div>
+    </div>
+    <div class="product-card" onclick="setShape('rect');showTab('design')">
+      <div class="product-thumb" style="width:72px;height:50px;border-radius:5px;background:var(--accent)"></div>
+      <div style="font-family:var(--font-head);font-weight:700;font-size:0.9rem">Rectangle Stickers</div>
+      <div style="font-size:0.78rem;color:var(--muted);margin-top:3px">From $2.49 each</div>
+    </div>
+    <div class="product-card" onclick="showTab('design')">
+      <div class="product-thumb" style="width:60px;height:60px;display:flex;align-items:center;justify-content:center;font-size:2rem">🖼️</div>
+      <div style="font-family:var(--font-head);font-weight:700;font-size:0.9rem">Upload Your Art</div>
+      <div style="font-size:0.78rem;color:var(--muted);margin-top:3px">PNG, JPG, SVG</div>
+    </div>
+    <div class="product-card" onclick="showTab('gallery')">
+      <div class="product-thumb" style="width:60px;height:60px;display:flex;align-items:center;justify-content:center;font-size:2rem">✨</div>
+      <div style="font-family:var(--font-head);font-weight:700;font-size:0.9rem">Ready-made Designs</div>
+      <div style="font-size:0.78rem;color:var(--muted);margin-top:3px">Order instantly</div>
+    </div>
+  </div>
+  <div class="panel" style="display:flex;gap:2rem;align-items:center;flex-wrap:wrap">
+    <div style="flex:1;min-width:180px">
+      <div style="font-family:var(--font-head);font-weight:800;font-size:1.15rem;margin-bottom:0.5rem">Why StickerDrop?</div>
+      <div style="display:flex;flex-direction:column;gap:8px;font-size:0.88rem;color:var(--muted)">
+        <div>✅ Premium waterproof vinyl</div>
+        <div>✅ Ships in 3–5 business days</div>
+        <div>✅ No minimums — order 1 or 1000</div>
+        <div>✅ Secure checkout via Stripe</div>
+      </div>
+    </div>
+    <button class="btn-primary" onclick="showTab('design')">Open Design Studio →</button>
+  </div>
+</div>
+
+<!-- GALLERY -->
+<div class="page" id="page-gallery">
+  <div style="font-family:var(--font-head);font-weight:800;font-size:1.3rem;margin-bottom:0.4rem">Design Gallery</div>
+  <div style="font-size:0.88rem;color:var(--muted);margin-bottom:1.4rem">Pick a design, customize size & quantity, and order in seconds.</div>
+  <div class="gallery-grid" id="gallery-grid"></div>
+</div>
+
+<!-- DESIGN STUDIO -->
+<div class="page" id="page-design">
+  <div style="font-family:var(--font-head);font-weight:800;font-size:1.3rem;margin-bottom:1.2rem">Design Studio</div>
+  <div class="designer-grid">
+    <div class="canvas-area">
+      <div class="canvas-tools">
+        <button class="tool-btn active" id="tool-draw" onclick="setTool('draw')">✏️ Draw</button>
+        <button class="tool-btn" id="tool-erase" onclick="setTool('erase')">⬜ Erase</button>
+        <button class="tool-btn" id="tool-text" onclick="setTool('text')">T Text</button>
+        <button class="tool-btn" onclick="clearCanvas()">🗑️ Clear</button>
+      </div>
+      <div class="canvas-wrap">
+        <canvas id="sticker-canvas" width="290" height="290"></canvas>
+        <div class="text-layer" id="text-layer"></div>
+      </div>
+      <div class="divider">or upload your image</div>
+      <div class="upload-zone" id="upload-zone" onclick="document.getElementById('file-input').click()">
+        <input type="file" id="file-input" accept="image/*" onchange="handleUpload(event)">
+        <div style="font-size:1.6rem;margin-bottom:6px">📁</div>
+        <div style="font-weight:500;font-size:0.88rem">Click to upload PNG, JPG, or SVG</div>
+        <div style="font-size:0.78rem;color:var(--muted);margin-top:3px">Your image will be placed on the sticker</div>
+      </div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:0.9rem">
+      <div class="panel">
+        <h3>Shape</h3>
+        <div class="shape-btns">
+          <button class="shape-btn active" id="shape-circle" onclick="setShape('circle')">
+            <div class="shape-preview circle"></div>Circle
+          </button>
+          <button class="shape-btn" id="shape-rect" onclick="setShape('rect')">
+            <div class="shape-preview rect"></div>Rectangle
+          </button>
+        </div>
+      </div>
+      <div class="panel">
+        <h3>Size</h3>
+        <div class="size-pills">
+          <button class="size-pill active" onclick="setSize('2×2',2.99,'sm')" id="s-sm">2×2 in</button>
+          <button class="size-pill" onclick="setSize('3×3',3.99,'md')" id="s-md">3×3 in</button>
+          <button class="size-pill" onclick="setSize('4×4',5.49,'lg')" id="s-lg">4×4 in</button>
+          <button class="size-pill" onclick="setSize('6×6',7.99,'xl')" id="s-xl">6×6 in</button>
+        </div>
+      </div>
+      <div class="panel">
+        <h3>Background Color</h3>
+        <div class="color-row" id="bg-colors"></div>
+      </div>
+      <div class="panel">
+        <h3>Draw Color & Brush</h3>
+        <div class="color-row" id="draw-colors"></div>
+        <div class="form-group" style="margin-top:0.9rem">
+          <label>Brush Size</label>
+          <div class="range-row">
+            <input type="range" min="2" max="24" value="5" id="brush-size" oninput="brushSize=this.value;document.getElementById('brush-val').innerText=this.value">
+            <span class="range-val" id="brush-val">5</span>
+          </div>
+        </div>
+      </div>
+      <div class="panel">
+        <h3>Text Overlay</h3>
+        <div class="form-group">
+          <label>Your text</label>
+          <input type="text" id="sticker-text" placeholder="e.g. Stay Rad" oninput="updateTextLayer()">
+        </div>
+        <div class="form-group">
+          <label>Text color</label>
+          <div class="color-row" id="text-colors"></div>
+        </div>
+      </div>
+      <div class="panel">
+        <h3>Quantity</h3>
+        <div class="qty-ctrl">
+          <button class="qty-btn" onclick="changeQty(-1)">−</button>
+          <span class="qty-val" id="qty-val">1</span>
+          <button class="qty-btn" onclick="changeQty(1)">+</button>
+          <span style="font-size:0.8rem;color:var(--muted);margin-left:4px">stickers</span>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="price-display">
+          <div class="price-big" id="total-price">$2.99</div>
+          <div class="price-sub" id="price-sub">2×2 in · 1 sticker</div>
+        </div>
+        <button class="add-cart-btn" onclick="addToCart()">Add to Cart →</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- CART -->
+<div class="page" id="page-cart">
+  <div style="font-family:var(--font-head);font-weight:800;font-size:1.3rem;margin-bottom:1.2rem">My Cart</div>
+  <div class="success-banner" id="success-banner">✅ Item added to your cart!</div>
+  <div id="cart-body"></div>
+</div>
+
+<!-- Stripe Checkout Modal -->
+<div class="modal-overlay" id="checkout-modal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeCheckout()">✕</button>
+    <div id="checkout-form-wrap">
+      <h2>Checkout</h2>
+      <div class="sub">Secure payment powered by Stripe</div>
+      <div class="stripe-badge"><span class="pill">Stripe</span> 256-bit SSL encryption</div>
+      <div class="error-banner" id="payment-error"></div>
+      <div class="field-group">
+        <label>Email address</label>
+        <input type="email" id="f-email" placeholder="you@example.com">
+      </div>
+      <div class="field-group">
+        <label>Full name</label>
+        <input type="text" id="f-name" placeholder="Jane Smith">
+      </div>
+      <div class="field-group">
+        <label>Shipping address</label>
+        <input type="text" id="f-addr" placeholder="123 Main St, City, State 00000">
+      </div>
+      <!-- Stripe Payment Element mounts here -->
+      <div id="payment-element"></div>
+      <div style="background:var(--bg);border-radius:8px;padding:0.9rem;font-size:0.85rem;margin-bottom:0.9rem" id="order-summary-mini"></div>
+      <button class="stripe-pay-btn" id="pay-btn" onclick="processPayment()">
+        <span id="pay-btn-text">Pay <span id="pay-amount"></span></span>
+      </button>
+      <div class="stripe-note">🔒 Your payment is encrypted and secure. Powered by Stripe.</div>
+    </div>
+    <div class="order-success" id="order-success" style="display:none">
+      <div class="check">🎉</div>
+      <h3>Order confirmed!</h3>
+      <p>Thanks for your order! A confirmation email is on its way.<br>Your stickers will ship within 3–5 business days.</p>
+      <button class="btn-primary" style="margin-top:1.2rem" onclick="closeCheckout();clearCart()">Continue Shopping</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── CONFIG — replace with your values ─────────────────
+const STRIPE_PUBLISHABLE_KEY = 'pk_test_YOUR_PUBLISHABLE_KEY_HERE';
+const BACKEND_URL = 'http://localhost:3001'; // Change to your deployed backend URL
+
+// ── Stripe init ────────────────────────────────────────
+const stripe = Stripe(STRIPE_PUBLISHABLE_KEY);
+let elements, paymentElement;
+
+// ── State ──────────────────────────────────────────────
+let tool='draw', shape='circle', bgColor='#FFFFFF', drawColor='#E8390E', textColor='#111111';
+let sizeLabel='2×2', basePrice=2.99, sizeKey='sm';
+let qty=1, brushSize=5, isDrawing=false, lastX=0, lastY=0;
+let cart=[];
+
+// ── Canvas ─────────────────────────────────────────────
+const canvas = document.getElementById('sticker-canvas');
+const ctx = canvas.getContext('2d');
+
+function initCanvas() {
+  ctx.clearRect(0, 0, 290, 290);
+  ctx.save();
+  if (shape === 'circle') {
+    ctx.beginPath(); ctx.arc(145, 145, 140, 0, Math.PI * 2); ctx.clip();
+  } else {
+    ctx.beginPath(); ctx.rect(8, 8, 274, 274); ctx.clip();
+  }
+  ctx.fillStyle = bgColor;
+  ctx.fillRect(0, 0, 290, 290);
+  ctx.restore();
+  ctx.beginPath();
+  if (shape === 'circle') ctx.arc(145, 145, 140, 0, Math.PI * 2);
+  else ctx.rect(8, 8, 274, 274);
+  ctx.strokeStyle = '#ddd'; ctx.lineWidth = 2; ctx.stroke();
+}
+
+function pos(e) {
+  const r = canvas.getBoundingClientRect();
+  return [e.clientX - r.left, e.clientY - r.top];
+}
+function draw(e) {
+  const [x, y] = pos(e);
+  ctx.beginPath(); ctx.moveTo(lastX, lastY); ctx.lineTo(x, y);
+  ctx.strokeStyle = tool === 'erase' ? bgColor : drawColor;
+  ctx.lineWidth = tool === 'erase' ? brushSize * 3 : brushSize;
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke();
+  [lastX, lastY] = [x, y];
+}
+
+canvas.addEventListener('mousedown', e => { isDrawing = true; [lastX, lastY] = pos(e); });
+canvas.addEventListener('mousemove', e => { if (isDrawing) draw(e); });
+canvas.addEventListener('mouseup', () => isDrawing = false);
+canvas.addEventListener('mouseleave', () => isDrawing = false);
+canvas.addEventListener('touchstart', e => { e.preventDefault(); isDrawing = true; [lastX, lastY] = pos(e.touches[0]); }, { passive: false });
+canvas.addEventListener('touchmove', e => { e.preventDefault(); if (isDrawing) draw(e.touches[0]); }, { passive: false });
+canvas.addEventListener('touchend', () => isDrawing = false);
+
+function clearCanvas() { initCanvas(); document.getElementById('sticker-text').value = ''; updateTextLayer(); }
+
+// ── Upload ─────────────────────────────────────────────
+function handleUpload(e) {
+  const file = e.target.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const img = new Image();
+    img.onload = () => {
+      initCanvas();
+      ctx.save();
+      if (shape === 'circle') { ctx.beginPath(); ctx.arc(145, 145, 140, 0, Math.PI * 2); ctx.clip(); }
+      else { ctx.beginPath(); ctx.rect(8, 8, 274, 274); ctx.clip(); }
+      const s = Math.min(274 / img.width, 274 / img.height);
+      const w = img.width * s, h = img.height * s;
+      ctx.drawImage(img, (290 - w) / 2, (290 - h) / 2, w, h);
+      ctx.restore();
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+  const uz = document.getElementById('upload-zone');
+  uz.style.borderColor = 'var(--accent)';
+  uz.innerHTML = '<div style="font-size:1.4rem">✅</div><div style="font-weight:500;font-size:0.88rem">Image loaded! Edit or add text above.</div>';
+}
+
+// ── Tools ──────────────────────────────────────────────
+function setTool(t) {
+  tool = t;
+  ['draw','erase','text'].forEach(x => document.getElementById('tool-'+x)?.classList.remove('active'));
+  document.getElementById('tool-'+t)?.classList.add('active');
+}
+function setShape(s) {
+  shape = s;
+  document.getElementById('shape-circle').classList.toggle('active', s === 'circle');
+  document.getElementById('shape-rect').classList.toggle('active', s === 'rect');
+  initCanvas();
+}
+function setSize(l, p, k) {
+  sizeLabel = l; basePrice = p; sizeKey = k;
+  ['sm','md','lg','xl'].forEach(k => document.getElementById('s-'+k)?.classList.remove('active'));
+  document.getElementById('s-'+k)?.classList.add('active');
+  updatePrice();
+}
+function changeQty(d) { qty = Math.max(1, Math.min(500, qty + d)); document.getElementById('qty-val').innerText = qty; updatePrice(); }
+function updatePrice() {
+  const t = (basePrice * qty).toFixed(2);
+  document.getElementById('total-price').innerText = '$' + t;
+  document.getElementById('price-sub').innerText = sizeLabel + ' in · ' + qty + ' sticker' + (qty > 1 ? 's' : '');
+}
+function updateTextLayer() {
+  const t = document.getElementById('sticker-text').value;
+  const el = document.getElementById('text-layer');
+  el.innerText = t; el.style.color = textColor;
+  el.style.fontSize = t.length > 10 ? '1.1rem' : '1.6rem';
+  el.style.textShadow = textColor === '#FFFFFF' ? '0 1px 3px rgba(0,0,0,0.4)' : 'none';
+}
+
+// ── Colors ─────────────────────────────────────────────
+const BG = ['#FFFFFF','#FFF9C4','#E3F2FD','#FCE4EC','#E8F5E9','#111111','#F7F5F0'];
+const DC = ['#E8390E','#111111','#FFD600','#2196F3','#4CAF50','#9C27B0','#FF6B35','#FFFFFF'];
+const TC = ['#111111','#E8390E','#FFD600','#2196F3','#4CAF50','#FFFFFF'];
+
+function mkSwatches(colors, id, cb, init) {
+  const el = document.getElementById(id);
+  colors.forEach(c => {
+    const s = document.createElement('div');
+    s.className = 'color-swatch' + (c === init ? ' active' : '');
+    s.style.background = c;
+    s.style.border = ['#FFFFFF','#F7F5F0'].includes(c) ? '1.5px solid #ccc' : '2px solid transparent';
+    s.onclick = () => {
+      el.querySelectorAll('.color-swatch').forEach(x => x.classList.remove('active'));
+      s.classList.add('active'); cb(c);
+    };
+    el.appendChild(s);
+  });
+}
+mkSwatches(BG, 'bg-colors', c => { bgColor = c; initCanvas(); }, bgColor);
+mkSwatches(DC, 'draw-colors', c => drawColor = c, drawColor);
+mkSwatches(TC, 'text-colors', c => { textColor = c; updateTextLayer(); }, textColor);
+
+// ── Gallery ────────────────────────────────────────────
+const GALLERY = [
+  {emoji:'🔥',name:'Fire',tag:'Hot pick',bg:'#111',price:3.99,shape:'circle'},
+  {emoji:'🌈',name:'Rainbow Vibes',tag:'Trending',bg:'#E3F2FD',price:2.99,shape:'circle'},
+  {emoji:'⚡',name:'Lightning',tag:'',bg:'#FFF9C4',price:3.99,shape:'rect'},
+  {emoji:'🌊',name:'Ocean Wave',tag:'',bg:'#E3F2FD',price:2.99,shape:'circle'},
+  {emoji:'🌸',name:'Cherry Blossom',tag:'New',bg:'#FCE4EC',price:3.99,shape:'circle'},
+  {emoji:'🦋',name:'Butterfly',tag:'',bg:'#E8F5E9',price:2.99,shape:'circle'},
+  {emoji:'🚀',name:'Rocket',tag:'Bestseller',bg:'#111',price:4.99,shape:'rect'},
+  {emoji:'🎸',name:'Rock On',tag:'',bg:'#FCE4EC',price:2.99,shape:'rect'},
+  {emoji:'🍕',name:'Pizza Slice',tag:'',bg:'#FFF9C4',price:2.49,shape:'rect'},
+  {emoji:'💀',name:'Skull',tag:'',bg:'#111',price:3.49,shape:'circle'},
+  {emoji:'🌙',name:'Crescent Moon',tag:'',bg:'#111',price:2.99,shape:'circle'},
+  {emoji:'🎨',name:'Art Palette',tag:'',bg:'#E3F2FD',price:3.99,shape:'rect'},
+];
+
+function renderGallery() {
+  document.getElementById('gallery-grid').innerHTML = GALLERY.map((d, i) => `
+    <div class="gallery-card" onclick="addGalleryToCart(${i})">
+      <div class="gallery-thumb" style="background:${d.bg}"><span style="font-size:3rem">${d.emoji}</span></div>
+      <div class="gallery-info">
+        ${d.tag ? `<div class="gallery-badge">${d.tag}</div>` : ''}
+        <h4>${d.name}</h4>
+        <p>From $${d.price.toFixed(2)} · ${d.shape}</p>
+      </div>
+    </div>`).join('');
+}
+
+function addGalleryToCart(i) {
+  const d = GALLERY[i];
+  const tc2 = document.createElement('canvas'); tc2.width = 290; tc2.height = 290;
+  const c2 = tc2.getContext('2d');
+  c2.fillStyle = d.bg;
+  if (d.shape === 'circle') { c2.beginPath(); c2.arc(145, 145, 140, 0, Math.PI * 2); c2.fill(); }
+  else c2.fillRect(8, 8, 274, 274);
+  c2.font = '120px serif'; c2.textAlign = 'center'; c2.textBaseline = 'middle';
+  c2.fillText(d.emoji, 145, 145);
+  cart.push({ id: Date.now(), img: tc2.toDataURL(), shape: d.shape, sizeLabel: '3×3', basePrice: d.price, qty: 1, textVal: d.name, bgColor: d.bg, total: d.price });
+  updateCartCount(); showTab('cart');
+  document.getElementById('success-banner').style.display = 'block';
+  setTimeout(() => document.getElementById('success-banner').style.display = 'none', 3000);
+  renderCart();
+}
+
+// ── Cart ───────────────────────────────────────────────
+function addToCart() {
+  const img = canvas.toDataURL('image/png');
+  const textVal = document.getElementById('sticker-text').value;
+  cart.push({ id: Date.now(), img, shape, sizeLabel, basePrice, qty, textVal, bgColor, total: parseFloat((basePrice * qty).toFixed(2)) });
+  updateCartCount(); showTab('cart');
+  document.getElementById('success-banner').style.display = 'block';
+  setTimeout(() => document.getElementById('success-banner').style.display = 'none', 3000);
+  renderCart();
+}
+function updateCartCount() { document.getElementById('cart-count').innerText = cart.reduce((a, i) => a + i.qty, 0); }
+function removeItem(id) { cart = cart.filter(i => i.id !== id); updateCartCount(); renderCart(); }
+function clearCart() { cart = []; updateCartCount(); renderCart(); }
+
+function renderCart() {
+  const el = document.getElementById('cart-body');
+  if (!cart.length) {
+    el.innerHTML = `<div class="cart-empty"><div style="font-size:3rem;margin-bottom:1rem">🛒</div><p>Your cart is empty.</p><button class="btn-primary" style="margin-top:1rem" onclick="showTab('design')">Start Designing</button></div>`;
+    return;
+  }
+  const sub = cart.reduce((a, i) => a + i.total, 0);
+  const ship = 3.99; const tot = sub + ship;
+  el.innerHTML = `
+    <div class="cart-items">${cart.map(it => `
+      <div class="cart-item">
+        <img class="cart-thumb-img" src="${it.img}" style="border-radius:${it.shape==='circle'?'50%':'8px'}">
+        <div class="cart-info">
+          <h4>${it.shape==='circle'?'Circle':'Rectangle'} Sticker${it.textVal?' — '+it.textVal:''}</h4>
+          <p>${it.sizeLabel} in · Qty ${it.qty}</p>
+        </div>
+        <div class="cart-price">$${it.total.toFixed(2)}</div>
+        <button class="cart-remove" onclick="removeItem(${it.id})">✕</button>
+      </div>`).join('')}
+    </div>
+    <div class="cart-summary">
+      <div class="summary-row"><span>Subtotal</span><span>$${sub.toFixed(2)}</span></div>
+      <div class="summary-row"><span>Shipping</span><span>$${ship.toFixed(2)}</span></div>
+      <div class="summary-row total"><span>Total</span><span>$${tot.toFixed(2)}</span></div>
+      <button class="checkout-btn" onclick="openCheckout(${tot.toFixed(2)})">Proceed to Checkout →</button>
+    </div>`;
+}
+
+// ── Stripe Checkout ────────────────────────────────────
+async function openCheckout(total) {
+  const sub = cart.reduce((a, i) => a + i.total, 0);
+  document.getElementById('order-summary-mini').innerHTML =
+    cart.map(i => `<div style="display:flex;justify-content:space-between;margin-bottom:4px"><span>${i.shape==='circle'?'⚪':'▭'} ${i.sizeLabel} sticker ×${i.qty}</span><span>$${i.total.toFixed(2)}</span></div>`).join('') +
+    `<div style="display:flex;justify-content:space-between;margin-bottom:4px;color:var(--muted)"><span>Shipping</span><span>$3.99</span></div>` +
+    `<div style="display:flex;justify-content:space-between;font-weight:700;border-top:1px solid var(--border);padding-top:8px;margin-top:4px"><span>Total</span><span>$${total}</span></div>`;
+  document.getElementById('pay-amount').innerText = '$' + total;
+  document.getElementById('checkout-form-wrap').style.display = 'block';
+  document.getElementById('order-success').style.display = 'none';
+  document.getElementById('payment-error').style.display = 'none';
+  document.getElementById('checkout-modal').classList.add('open');
+
+  // Create PaymentIntent on your backend
+  try {
+    const amountCents = Math.round(total * 100);
+    const res = await fetch(`${BACKEND_URL}/create-payment-intent`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ amount: amountCents, currency: 'usd' })
+    });
+    const { clientSecret } = await res.json();
+
+    elements = stripe.elements({ clientSecret });
+    paymentElement = elements.create('payment');
+    paymentElement.mount('#payment-element');
+  } catch (err) {
+    document.getElementById('payment-element').innerHTML = '<p style="color:var(--muted);font-size:0.85rem;padding:1rem 0">⚠️ Could not connect to payment server. Make sure your backend is running.</p>';
+  }
+}
+
+function closeCheckout() {
+  document.getElementById('checkout-modal').classList.remove('open');
+  if (paymentElement) { paymentElement.destroy(); paymentElement = null; }
+}
+
+async function processPayment() {
+  const email = document.getElementById('f-email').value.trim();
+  const name = document.getElementById('f-name').value.trim();
+  const addr = document.getElementById('f-addr').value.trim();
+  const errEl = document.getElementById('payment-error');
+  errEl.style.display = 'none';
+
+  if (!email || !name || !addr) {
+    errEl.innerText = 'Please fill in all fields before paying.';
+    errEl.style.display = 'block'; return;
+  }
+  if (!elements) {
+    errEl.innerText = 'Payment form not ready. Check your backend connection.';
+    errEl.style.display = 'block'; return;
+  }
+
+  const btn = document.getElementById('pay-btn');
+  btn.disabled = true;
+  btn.innerHTML = '<div class="spinner"></div>';
+
+  const { error } = await stripe.confirmPayment({
+    elements,
+    confirmParams: {
+      return_url: window.location.href,
+      receipt_email: email,
+      shipping: { name, address: { line1: addr, country: 'US' } }
+    },
+    redirect: 'if_required'
+  });
+
+  if (error) {
+    errEl.innerText = error.message;
+    errEl.style.display = 'block';
+    btn.disabled = false;
+    btn.innerHTML = '<span id="pay-btn-text">Pay <span id="pay-amount">' + document.getElementById('pay-amount')?.innerText + '</span></span>';
+  } else {
+    document.getElementById('checkout-form-wrap').style.display = 'none';
+    document.getElementById('order-success').style.display = 'block';
+  }
+}
+
+// ── Tabs ───────────────────────────────────────────────
+function showTab(tab) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('page-'+tab).classList.add('active');
+  const idx = {home:0,gallery:1,design:2,cart:3}[tab];
+  document.querySelectorAll('.tab')[idx]?.classList.add('active');
+  if (tab === 'cart') renderCart();
+}
+
+// ── Init ───────────────────────────────────────────────
+initCanvas(); updatePrice(); renderGallery();
+</script>
+</body>
+</html>
