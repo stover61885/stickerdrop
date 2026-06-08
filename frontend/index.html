@@ -214,7 +214,8 @@ nav{background:var(--ink);color:#fff;padding:0 1.5rem;display:flex;align-items:c
 <!-- GALLERY -->
 <div class="page" id="page-gallery">
   <div style="font-family:var(--font-head);font-weight:800;font-size:1.3rem;margin-bottom:0.4rem">Design Gallery</div>
-  <div style="font-size:0.88rem;color:var(--muted);margin-bottom:1.4rem">Pick a design, customize size & quantity, and order in seconds.</div>
+  <div style="font-size:0.88rem;color:var(--muted);margin-bottom:1rem">Pick a design, customize size & quantity, and order in seconds.</div>
+  <div id="gallery-cats" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:1.2rem;overflow-x:auto;padding-bottom:4px"></div>
   <div class="gallery-grid" id="gallery-grid"></div>
 </div>
 
@@ -356,7 +357,7 @@ nav{background:var(--ink);color:#fff;padding:0 1.5rem;display:flex;align-items:c
 
 <script>
 // ── CONFIG — replace with your values ─────────────────
-const STRIPE_PUBLISHABLE_KEY = 'YOUR_LIVE_KEY
+const STRIPE_PUBLISHABLE_KEY = 'pk_test_51TfqZk1S7AgBlPndxjw4sStu0D3CSFPInudcWMkvfmhW0SFRKSlWPDO5jAPagV8FwpSmEvqRgPOKU2pPKWO64RBK00kkzCFrcR';
 const BACKEND_URL = 'https://stickerdrop-3o2m.onrender.com'; // Change to your deployed backend URL
 
 // ── Stripe init ────────────────────────────────────────
@@ -493,24 +494,177 @@ mkSwatches(DC, 'draw-colors', c => drawColor = c, drawColor);
 mkSwatches(TC, 'text-colors', c => { textColor = c; updateTextLayer(); }, textColor);
 
 // ── Gallery ────────────────────────────────────────────
-const GALLERY = [
-  {emoji:'🔥',name:'Fire',tag:'Hot pick',bg:'#111',price:3.99,shape:'circle'},
-  {emoji:'🌈',name:'Rainbow Vibes',tag:'Trending',bg:'#E3F2FD',price:2.99,shape:'circle'},
-  {emoji:'⚡',name:'Lightning',tag:'',bg:'#FFF9C4',price:3.99,shape:'rect'},
-  {emoji:'🌊',name:'Ocean Wave',tag:'',bg:'#E3F2FD',price:2.99,shape:'circle'},
-  {emoji:'🌸',name:'Cherry Blossom',tag:'New',bg:'#FCE4EC',price:3.99,shape:'circle'},
-  {emoji:'🦋',name:'Butterfly',tag:'',bg:'#E8F5E9',price:2.99,shape:'circle'},
-  {emoji:'🚀',name:'Rocket',tag:'Bestseller',bg:'#111',price:4.99,shape:'rect'},
-  {emoji:'🎸',name:'Rock On',tag:'',bg:'#FCE4EC',price:2.99,shape:'rect'},
-  {emoji:'🍕',name:'Pizza Slice',tag:'',bg:'#FFF9C4',price:2.49,shape:'rect'},
-  {emoji:'💀',name:'Skull',tag:'',bg:'#111',price:3.49,shape:'circle'},
-  {emoji:'🌙',name:'Crescent Moon',tag:'',bg:'#111',price:2.99,shape:'circle'},
-  {emoji:'🎨',name:'Art Palette',tag:'',bg:'#E3F2FD',price:3.99,shape:'rect'},
+const CATEGORIES = [
+  { name:'All', filter: null },
+  { name:'🔥 Trending', filter:'trending' },
+  { name:'😂 Faces', filter:'faces' },
+  { name:'❤️ Love', filter:'love' },
+  { name:'🐾 Animals', filter:'animals' },
+  { name:'🍕 Food', filter:'food' },
+  { name:'🌿 Nature', filter:'nature' },
+  { name:'⚽ Sports', filter:'sports' },
+  { name:'🎮 Gaming', filter:'gaming' },
+  { name:'🎵 Music', filter:'music' },
+  { name:'✈️ Travel', filter:'travel' },
+  { name:'🎉 Party', filter:'party' },
+  { name:'💀 Dark', filter:'dark' },
+  { name:'🌙 Vibe', filter:'vibe' },
 ];
 
+const GALLERY = [
+  // Trending
+  {emoji:'🔥',name:'Fire',tag:'Hot',bg:'#111',price:3.99,shape:'circle',cat:'trending'},
+  {emoji:'💯',name:'Hundred',tag:'Hot',bg:'#111',price:3.99,shape:'circle',cat:'trending'},
+  {emoji:'🚀',name:'Rocket',tag:'Bestseller',bg:'#111',price:4.99,shape:'rect',cat:'trending'},
+  {emoji:'⚡',name:'Lightning',tag:'',bg:'#FFF9C4',price:3.99,shape:'rect',cat:'trending'},
+  {emoji:'🌈',name:'Rainbow',tag:'Trending',bg:'#E3F2FD',price:2.99,shape:'circle',cat:'trending'},
+  {emoji:'✨',name:'Sparkle',tag:'',bg:'#111',price:2.99,shape:'circle',cat:'trending'},
+  {emoji:'💥',name:'Boom',tag:'',bg:'#111',price:3.49,shape:'circle',cat:'trending'},
+  {emoji:'🎯',name:'Bullseye',tag:'',bg:'#FCE4EC',price:3.49,shape:'circle',cat:'trending'},
+  // Faces
+  {emoji:'😂',name:'LOL',tag:'',bg:'#FFF9C4',price:2.99,shape:'circle',cat:'faces'},
+  {emoji:'😍',name:'Heart Eyes',tag:'',bg:'#FCE4EC',price:2.99,shape:'circle',cat:'faces'},
+  {emoji:'🤣',name:'ROFL',tag:'',bg:'#FFF9C4',price:2.99,shape:'circle',cat:'faces'},
+  {emoji:'😎',name:'Cool',tag:'',bg:'#111',price:3.49,shape:'circle',cat:'faces'},
+  {emoji:'🤔',name:'Thinking',tag:'',bg:'#E3F2FD',price:2.99,shape:'circle',cat:'faces'},
+  {emoji:'😭',name:'Crying',tag:'',bg:'#E3F2FD',price:2.99,shape:'circle',cat:'faces'},
+  {emoji:'🥺',name:'Pleading',tag:'',bg:'#FCE4EC',price:2.99,shape:'circle',cat:'faces'},
+  {emoji:'😤',name:'Huffing',tag:'',bg:'#FCE4EC',price:2.99,shape:'circle',cat:'faces'},
+  {emoji:'🤯',name:'Mind Blown',tag:'',bg:'#111',price:3.49,shape:'circle',cat:'faces'},
+  {emoji:'😈',name:'Smirk Devil',tag:'',bg:'#111',price:3.49,shape:'circle',cat:'faces'},
+  {emoji:'🥹',name:'Touched',tag:'',bg:'#E8F5E9',price:2.99,shape:'circle',cat:'faces'},
+  {emoji:'😏',name:'Smirk',tag:'',bg:'#111',price:2.99,shape:'circle',cat:'faces'},
+  // Love
+  {emoji:'❤️',name:'Red Heart',tag:'',bg:'#FCE4EC',price:2.99,shape:'circle',cat:'love'},
+  {emoji:'🩷',name:'Pink Heart',tag:'',bg:'#FCE4EC',price:2.99,shape:'circle',cat:'love'},
+  {emoji:'💜',name:'Purple Heart',tag:'',bg:'#EDE7F6',price:2.99,shape:'circle',cat:'love'},
+  {emoji:'🖤',name:'Black Heart',tag:'',bg:'#111',price:2.99,shape:'circle',cat:'love'},
+  {emoji:'💔',name:'Broken Heart',tag:'',bg:'#FCE4EC',price:2.99,shape:'circle',cat:'love'},
+  {emoji:'💕',name:'Two Hearts',tag:'',bg:'#FCE4EC',price:2.99,shape:'circle',cat:'love'},
+  {emoji:'😘',name:'Kiss',tag:'',bg:'#FCE4EC',price:2.99,shape:'circle',cat:'love'},
+  {emoji:'🌹',name:'Rose',tag:'',bg:'#FCE4EC',price:3.49,shape:'circle',cat:'love'},
+  // Animals
+  {emoji:'🐶',name:'Dog',tag:'',bg:'#FFF9C4',price:2.99,shape:'circle',cat:'animals'},
+  {emoji:'🐱',name:'Cat',tag:'',bg:'#FCE4EC',price:2.99,shape:'circle',cat:'animals'},
+  {emoji:'🐸',name:'Frog',tag:'',bg:'#E8F5E9',price:2.99,shape:'circle',cat:'animals'},
+  {emoji:'🦋',name:'Butterfly',tag:'',bg:'#E3F2FD',price:2.99,shape:'circle',cat:'animals'},
+  {emoji:'🐼',name:'Panda',tag:'',bg:'#E8F5E9',price:3.49,shape:'circle',cat:'animals'},
+  {emoji:'🦊',name:'Fox',tag:'',bg:'#FFF9C4',price:2.99,shape:'circle',cat:'animals'},
+  {emoji:'🐙',name:'Octopus',tag:'',bg:'#E3F2FD',price:3.49,shape:'circle',cat:'animals'},
+  {emoji:'🦄',name:'Unicorn',tag:'',bg:'#FCE4EC',price:3.99,shape:'circle',cat:'animals'},
+  {emoji:'🐝',name:'Bee',tag:'',bg:'#FFF9C4',price:2.99,shape:'circle',cat:'animals'},
+  {emoji:'🦋',name:'Butterfly',tag:'',bg:'#E8F5E9',price:2.99,shape:'circle',cat:'animals'},
+  {emoji:'🐊',name:'Croc',tag:'',bg:'#E8F5E9',price:3.49,shape:'rect',cat:'animals'},
+  {emoji:'🦁',name:'Lion',tag:'',bg:'#FFF9C4',price:3.49,shape:'circle',cat:'animals'},
+  // Food
+  {emoji:'🍕',name:'Pizza',tag:'',bg:'#FFF9C4',price:2.49,shape:'rect',cat:'food'},
+  {emoji:'🍔',name:'Burger',tag:'',bg:'#FFF9C4',price:2.49,shape:'circle',cat:'food'},
+  {emoji:'🌮',name:'Taco',tag:'',bg:'#FFF9C4',price:2.49,shape:'rect',cat:'food'},
+  {emoji:'🍜',name:'Noodles',tag:'',bg:'#FFF9C4',price:2.49,shape:'circle',cat:'food'},
+  {emoji:'🍣',name:'Sushi',tag:'',bg:'#E3F2FD',price:2.99,shape:'rect',cat:'food'},
+  {emoji:'🧋',name:'Boba',tag:'',bg:'#FCE4EC',price:2.99,shape:'rect',cat:'food'},
+  {emoji:'🍩',name:'Donut',tag:'',bg:'#FCE4EC',price:2.49,shape:'circle',cat:'food'},
+  {emoji:'🍦',name:'Ice Cream',tag:'',bg:'#FCE4EC',price:2.49,shape:'rect',cat:'food'},
+  {emoji:'🍉',name:'Watermelon',tag:'',bg:'#E8F5E9',price:2.49,shape:'circle',cat:'food'},
+  {emoji:'☕',name:'Coffee',tag:'',bg:'#FFF9C4',price:2.49,shape:'circle',cat:'food'},
+  {emoji:'🍓',name:'Strawberry',tag:'',bg:'#FCE4EC',price:2.49,shape:'circle',cat:'food'},
+  {emoji:'🥑',name:'Avocado',tag:'',bg:'#E8F5E9',price:2.49,shape:'circle',cat:'food'},
+  // Nature
+  {emoji:'🌸',name:'Cherry Blossom',tag:'',bg:'#FCE4EC',price:3.99,shape:'circle',cat:'nature'},
+  {emoji:'🌊',name:'Ocean Wave',tag:'',bg:'#E3F2FD',price:2.99,shape:'circle',cat:'nature'},
+  {emoji:'🌙',name:'Moon',tag:'',bg:'#111',price:2.99,shape:'circle',cat:'nature'},
+  {emoji:'⭐',name:'Star',tag:'',bg:'#FFF9C4',price:2.99,shape:'circle',cat:'nature'},
+  {emoji:'🌺',name:'Hibiscus',tag:'',bg:'#FCE4EC',price:2.99,shape:'circle',cat:'nature'},
+  {emoji:'🍀',name:'Four Leaf',tag:'',bg:'#E8F5E9',price:2.99,shape:'circle',cat:'nature'},
+  {emoji:'🌵',name:'Cactus',tag:'',bg:'#E8F5E9',price:2.99,shape:'rect',cat:'nature'},
+  {emoji:'🌊',name:'Wave',tag:'',bg:'#E3F2FD',price:2.99,shape:'circle',cat:'nature'},
+  {emoji:'🍄',name:'Mushroom',tag:'',bg:'#FCE4EC',price:2.99,shape:'circle',cat:'nature'},
+  {emoji:'🌻',name:'Sunflower',tag:'',bg:'#FFF9C4',price:2.99,shape:'circle',cat:'nature'},
+  // Sports
+  {emoji:'⚽',name:'Soccer',tag:'',bg:'#E8F5E9',price:3.49,shape:'circle',cat:'sports'},
+  {emoji:'🏀',name:'Basketball',tag:'',bg:'#FFF9C4',price:3.49,shape:'circle',cat:'sports'},
+  {emoji:'🏈',name:'Football',tag:'',bg:'#FFF9C4',price:3.49,shape:'circle',cat:'sports'},
+  {emoji:'⚾',name:'Baseball',tag:'',bg:'#E3F2FD',price:3.49,shape:'circle',cat:'sports'},
+  {emoji:'🎾',name:'Tennis',tag:'',bg:'#E8F5E9',price:3.49,shape:'circle',cat:'sports'},
+  {emoji:'🏄',name:'Surfing',tag:'',bg:'#E3F2FD',price:3.49,shape:'rect',cat:'sports'},
+  {emoji:'🥊',name:'Boxing',tag:'',bg:'#FCE4EC',price:3.49,shape:'circle',cat:'sports'},
+  {emoji:'🏋️',name:'Lifting',tag:'',bg:'#111',price:3.49,shape:'rect',cat:'sports'},
+  // Gaming
+  {emoji:'🎮',name:'Controller',tag:'',bg:'#111',price:3.99,shape:'rect',cat:'gaming'},
+  {emoji:'👾',name:'Space Invader',tag:'',bg:'#111',price:3.99,shape:'circle',cat:'gaming'},
+  {emoji:'🕹️',name:'Joystick',tag:'',bg:'#111',price:3.49,shape:'rect',cat:'gaming'},
+  {emoji:'🎲',name:'Dice',tag:'',bg:'#E3F2FD',price:2.99,shape:'circle',cat:'gaming'},
+  {emoji:'♟️',name:'Chess',tag:'',bg:'#111',price:2.99,shape:'circle',cat:'gaming'},
+  {emoji:'🃏',name:'Joker',tag:'',bg:'#111',price:3.49,shape:'rect',cat:'gaming'},
+  {emoji:'🏆',name:'Trophy',tag:'',bg:'#FFF9C4',price:3.99,shape:'rect',cat:'gaming'},
+  {emoji:'⚔️',name:'Swords',tag:'',bg:'#111',price:3.49,shape:'rect',cat:'gaming'},
+  // Music
+  {emoji:'🎵',name:'Music Note',tag:'',bg:'#111',price:2.99,shape:'circle',cat:'music'},
+  {emoji:'🎸',name:'Guitar',tag:'',bg:'#FCE4EC',price:2.99,shape:'rect',cat:'music'},
+  {emoji:'🥁',name:'Drums',tag:'',bg:'#FFF9C4',price:3.49,shape:'circle',cat:'music'},
+  {emoji:'🎹',name:'Piano',tag:'',bg:'#111',price:3.49,shape:'rect',cat:'music'},
+  {emoji:'🎤',name:'Mic',tag:'',bg:'#111',price:2.99,shape:'circle',cat:'music'},
+  {emoji:'🎧',name:'Headphones',tag:'',bg:'#111',price:3.49,shape:'circle',cat:'music'},
+  {emoji:'📻',name:'Radio',tag:'',bg:'#FFF9C4',price:2.99,shape:'rect',cat:'music'},
+  {emoji:'🎷',name:'Saxophone',tag:'',bg:'#FFF9C4',price:3.49,shape:'rect',cat:'music'},
+  // Travel
+  {emoji:'✈️',name:'Airplane',tag:'',bg:'#E3F2FD',price:3.49,shape:'rect',cat:'travel'},
+  {emoji:'🌍',name:'Earth',tag:'',bg:'#E3F2FD',price:3.49,shape:'circle',cat:'travel'},
+  {emoji:'🗺️',name:'Map',tag:'',bg:'#FFF9C4',price:3.49,shape:'rect',cat:'travel'},
+  {emoji:'🏖️',name:'Beach',tag:'',bg:'#FFF9C4',price:3.49,shape:'rect',cat:'travel'},
+  {emoji:'🗼',name:'Eiffel Tower',tag:'',bg:'#E3F2FD',price:3.49,shape:'rect',cat:'travel'},
+  {emoji:'🌴',name:'Palm Tree',tag:'',bg:'#E8F5E9',price:2.99,shape:'rect',cat:'travel'},
+  {emoji:'🏔️',name:'Mountain',tag:'',bg:'#E3F2FD',price:3.49,shape:'rect',cat:'travel'},
+  {emoji:'🚂',name:'Train',tag:'',bg:'#FFF9C4',price:3.49,shape:'rect',cat:'travel'},
+  // Party
+  {emoji:'🎉',name:'Party Popper',tag:'',bg:'#FCE4EC',price:2.99,shape:'circle',cat:'party'},
+  {emoji:'🎂',name:'Birthday Cake',tag:'',bg:'#FCE4EC',price:2.99,shape:'circle',cat:'party'},
+  {emoji:'🥳',name:'Party Face',tag:'',bg:'#FFF9C4',price:3.49,shape:'circle',cat:'party'},
+  {emoji:'🎊',name:'Confetti',tag:'',bg:'#FCE4EC',price:2.99,shape:'circle',cat:'party'},
+  {emoji:'🎁',name:'Gift',tag:'',bg:'#FCE4EC',price:2.99,shape:'rect',cat:'party'},
+  {emoji:'🍾',name:'Champagne',tag:'',bg:'#111',price:3.49,shape:'rect',cat:'party'},
+  {emoji:'🎈',name:'Balloon',tag:'',bg:'#FCE4EC',price:2.49,shape:'circle',cat:'party'},
+  {emoji:'🪅',name:'Piñata',tag:'',bg:'#FFF9C4',price:3.49,shape:'circle',cat:'party'},
+  // Dark
+  {emoji:'💀',name:'Skull',tag:'',bg:'#111',price:3.49,shape:'circle',cat:'dark'},
+  {emoji:'🖤',name:'Black Heart',tag:'',bg:'#111',price:2.99,shape:'circle',cat:'dark'},
+  {emoji:'🕷️',name:'Spider',tag:'',bg:'#111',price:3.49,shape:'circle',cat:'dark'},
+  {emoji:'🦇',name:'Bat',tag:'',bg:'#111',price:3.49,shape:'circle',cat:'dark'},
+  {emoji:'⚰️',name:'Coffin',tag:'',bg:'#111',price:3.49,shape:'rect',cat:'dark'},
+  {emoji:'🔮',name:'Crystal Ball',tag:'',bg:'#111',price:3.99,shape:'circle',cat:'dark'},
+  {emoji:'👁️',name:'Eye',tag:'',bg:'#111',price:3.49,shape:'circle',cat:'dark'},
+  {emoji:'🃏',name:'Joker',tag:'',bg:'#111',price:3.49,shape:'circle',cat:'dark'},
+  // Vibe
+  {emoji:'🌙',name:'Night Vibe',tag:'',bg:'#111',price:2.99,shape:'circle',cat:'vibe'},
+  {emoji:'💫',name:'Dizzy',tag:'',bg:'#111',price:2.99,shape:'circle',cat:'vibe'},
+  {emoji:'🫧',name:'Bubbles',tag:'',bg:'#E3F2FD',price:2.99,shape:'circle',cat:'vibe'},
+  {emoji:'🌫️',name:'Foggy',tag:'',bg:'#E3F2FD',price:2.99,shape:'circle',cat:'vibe'},
+  {emoji:'🍃',name:'Leaves',tag:'',bg:'#E8F5E9',price:2.99,shape:'circle',cat:'vibe'},
+  {emoji:'🕯️',name:'Candle',tag:'',bg:'#111',price:3.49,shape:'rect',cat:'vibe'},
+  {emoji:'🌊',name:'Chill Wave',tag:'',bg:'#E3F2FD',price:2.99,shape:'circle',cat:'vibe'},
+  {emoji:'☁️',name:'Cloud',tag:'',bg:'#E3F2FD',price:2.99,shape:'circle',cat:'vibe'},
+];
+
+let activeCategory = null;
+
 function renderGallery() {
-  document.getElementById('gallery-grid').innerHTML = GALLERY.map((d, i) => `
-    <div class="gallery-card" onclick="addGalleryToCart(${i})">
+  // Render category filter buttons
+  const catContainer = document.getElementById('gallery-cats');
+  if (catContainer) {
+    catContainer.innerHTML = CATEGORIES.map(c => `
+      <button onclick="filterGallery('${c.filter}')" style="
+        background:${activeCategory===c.filter?'var(--ink)':'var(--bg)'};
+        color:${activeCategory===c.filter?'#fff':'var(--ink)'};
+        border:1.5px solid ${activeCategory===c.filter?'var(--ink)':'var(--border)'};
+        padding:6px 14px;border-radius:999px;font-family:var(--font-body);
+        font-size:0.82rem;cursor:pointer;white-space:nowrap;font-weight:500"
+      >${c.name}</button>
+    `).join('');
+  }
+
+  const filtered = activeCategory ? GALLERY.filter(d => d.cat === activeCategory) : GALLERY;
+  document.getElementById('gallery-grid').innerHTML = filtered.map((d, i) => `
+    <div class="gallery-card" onclick="addGalleryToCartByEmoji('${d.emoji}','${d.name}','${d.bg}',${d.price},'${d.shape}')">
       <div class="gallery-thumb" style="background:${d.bg}"><span style="font-size:3rem">${d.emoji}</span></div>
       <div class="gallery-info">
         ${d.tag ? `<div class="gallery-badge">${d.tag}</div>` : ''}
@@ -518,6 +672,26 @@ function renderGallery() {
         <p>From $${d.price.toFixed(2)} · ${d.shape}</p>
       </div>
     </div>`).join('');
+}
+
+function filterGallery(cat) {
+  activeCategory = cat;
+  renderGallery();
+}
+
+function addGalleryToCartByEmoji(emoji, name, bg, price, shape) {
+  const tc2 = document.createElement('canvas'); tc2.width = 290; tc2.height = 290;
+  const c2 = tc2.getContext('2d');
+  c2.fillStyle = bg;
+  if (shape === 'circle') { c2.beginPath(); c2.arc(145, 145, 140, 0, Math.PI * 2); c2.fill(); }
+  else c2.fillRect(8, 8, 274, 274);
+  c2.font = '120px serif'; c2.textAlign = 'center'; c2.textBaseline = 'middle';
+  c2.fillText(emoji, 145, 145);
+  cart.push({ id: Date.now(), img: tc2.toDataURL(), shape, sizeLabel: '3×3', basePrice: price, qty: 1, textVal: name, bgColor: bg, total: price });
+  updateCartCount(); showTab('cart');
+  document.getElementById('success-banner').style.display = 'block';
+  setTimeout(() => document.getElementById('success-banner').style.display = 'none', 3000);
+  renderCart();
 }
 
 function addGalleryToCart(i) {
