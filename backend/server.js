@@ -1,10 +1,5 @@
 // ─────────────────────────────────────────────────────────────
-// StickerDrop — Node/Express + Stripe Backend
-// ─────────────────────────────────────────────────────────────
-// Setup:
-//   1. npm install
-//   2. Copy .env.example to .env and fill in your Stripe keys
-//   3. node server.js
+// StickerDrop — Node/Express + Stripe + Printful Backend
 // ─────────────────────────────────────────────────────────────
 
 require('dotenv').config();
@@ -15,21 +10,84 @@ const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
 const app = express();
 const PORT = process.env.PORT || 3001;
 
+const PRINTFUL_API_KEY = process.env.PRINTFUL_API_KEY;
+const PRINTFUL_API = 'https://api.printful.com';
+
 // ── Middleware ────────────────────────────────────────────────
 app.use(cors({ origin: process.env.FRONTEND_URL || '*' }));
-app.use(express.json({ limit: '10mb' })); // large limit for base64 sticker images
+app.use(express.json({ limit: '10mb' }));
 
-// ── In-memory order store (replace with a real DB in production) ──
+// ── In-memory order store ─────────────────────────────────────
 const orders = [];
 
 // ── Health check ──────────────────────────────────────────────
 app.get('/', (req, res) => {
-  res.json({ status: 'StickerDrop backend running ✅', version: '1.0.0' });
+  res.json({ status: 'StickerDrop backend running ✅', version: '2.0.0' });
 });
 
+// ── Printful helper ───────────────────────────────────────────
+async function sendToPrintful(orderData) {
+  const { customerName, customerEmail, address, items } = orderData;
+
+  const printfulItems = items.map(item => ({
+    variant_id: item.variantId || 10742, // default kiss-cut sticker variant
+    quantity: item.qty,
+    files: [
+      {
+        url: item.imageUrl, // publicly accessible image URL
+        type: 'default'
+      }
+    ]
+  }));
+
+  const nameParts = customerName.split(' ');
+  const firstName = nameParts[0] || customerName;
+  const lastName = nameParts.slice(1).join(' ') || '';
+
+  const body = {
+    recipient: {
+      name: customerName,
+      email: customerEmail,
+      address1: address,
+      country_code: 'US'
+    },
+    items: printfulItems,
+    retail_costs: {
+      shipping: '3.99'
+    }
+  };
+
+  const response = await fetch(`${PRINTFUL_API}/orders`, {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${PRINTFUL_API_KEY}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify(body)
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    console.error('Printful error:', data);
+    throw new Error(data.error?.message || 'Printful order failed');
+  }
+
+  // Confirm and submit the order so Printful starts printing
+  const confirmRes = await fetch(`${PRINTFUL_API}/orders/${data.result.id}/confirm`, {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${PRINTFUL_API_KEY}`,
+      'Content-Type': 'application/json'
+    }
+  });
+
+  const confirmData = await confirmRes.json();
+  console.log(`🖨️ Printful order confirmed: #${confirmData.result?.id}`);
+  return confirmData.result;
+}
+
 // ── POST /create-payment-intent ───────────────────────────────
-// Called by the frontend when the customer opens checkout.
-// Returns a clientSecret used to render the Stripe Payment Element.
 app.post('/create-payment-intent', async (req, res) => {
   try {
     const { amount, currency = 'usd', metadata = {} } = req.body;
@@ -39,13 +97,10 @@ app.post('/create-payment-intent', async (req, res) => {
     }
 
     const paymentIntent = await stripe.paymentIntents.create({
-      amount,           // in cents, e.g. 799 = $7.99
+      amount,
       currency,
       automatic_payment_methods: { enabled: true },
-      metadata: {
-        source: 'stickerdrop',
-        ...metadata,
-      },
+      metadata: { source: 'stickerdrop', ...metadata }
     });
 
     res.json({ clientSecret: paymentIntent.client_secret });
@@ -55,66 +110,76 @@ app.post('/create-payment-intent', async (req, res) => {
   }
 });
 
+// ── POST /submit-order ────────────────────────────────────────
+// Called by frontend after successful payment.
+// Sends order to Printful automatically.
+app.post('/submit-order', async (req, res) => {
+  try {
+    const { customerName, customerEmail, address, items, paymentIntentId } = req.body;
+
+    if (!customerName || !customerEmail || !address || !items?.length) {
+      return res.status(400).json({ error: 'Missing required order fields.' });
+    }
+
+    console.log(`📦 New order from ${customerEmail} — ${items.length} item(s)`);
+
+    // Save order locally
+    const order = {
+      id: paymentIntentId || `order_${Date.now()}`,
+      customerName,
+      customerEmail,
+      address,
+      items,
+      status: 'processing',
+      createdAt: new Date().toISOString()
+    };
+    orders.push(order);
+
+    // Send to Printful
+    try {
+      const printfulOrder = await sendToPrintful({ customerName, customerEmail, address, items });
+      order.printfulId = printfulOrder?.id;
+      order.status = 'sent_to_printful';
+      console.log(`✅ Order sent to Printful successfully!`);
+    } catch (printfulErr) {
+      console.error('Printful error (order saved locally):', printfulErr.message);
+      order.status = 'printful_error';
+      order.error = printfulErr.message;
+    }
+
+    res.json({ success: true, orderId: order.id, status: order.status });
+  } catch (err) {
+    console.error('Submit order error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // ── POST /webhook ─────────────────────────────────────────────
-// Stripe sends events here after payment succeeds/fails.
-// In production: set your webhook endpoint in the Stripe dashboard
-// and set STRIPE_WEBHOOK_SECRET in your .env.
 app.post('/webhook', express.raw({ type: 'application/json' }), async (req, res) => {
   const sig = req.headers['stripe-signature'];
   let event;
 
   try {
-    event = stripe.webhooks.constructEvent(
-      req.body,
-      sig,
-      process.env.STRIPE_WEBHOOK_SECRET
-    );
+    event = stripe.webhooks.constructEvent(req.body, sig, process.env.STRIPE_WEBHOOK_SECRET);
   } catch (err) {
-    console.error('Webhook signature verification failed:', err.message);
+    console.error('Webhook error:', err.message);
     return res.status(400).send(`Webhook Error: ${err.message}`);
   }
 
-  switch (event.type) {
-    case 'payment_intent.succeeded': {
-      const pi = event.data.object;
-      console.log(`✅ Payment succeeded: ${pi.id} — $${(pi.amount / 100).toFixed(2)}`);
+  if (event.type === 'payment_intent.succeeded') {
+    const pi = event.data.object;
+    console.log(`✅ Payment succeeded: ${pi.id} — $${(pi.amount / 100).toFixed(2)}`);
+  }
 
-      // Save order to your DB here. Example:
-      orders.push({
-        id: pi.id,
-        amount: pi.amount,
-        currency: pi.currency,
-        email: pi.receipt_email,
-        status: 'paid',
-        createdAt: new Date().toISOString(),
-        metadata: pi.metadata,
-      });
-
-      // TODO: Trigger print fulfillment (Printful, Sticker Mule, etc.)
-      // await sendToPrintFulfillment(pi);
-
-      // TODO: Send confirmation email (SendGrid, Postmark, etc.)
-      // await sendConfirmationEmail(pi.receipt_email, pi);
-
-      break;
-    }
-
-    case 'payment_intent.payment_failed': {
-      const pi = event.data.object;
-      console.warn(`❌ Payment failed: ${pi.id}`);
-      break;
-    }
-
-    default:
-      console.log(`Unhandled event type: ${event.type}`);
+  if (event.type === 'payment_intent.payment_failed') {
+    const pi = event.data.object;
+    console.warn(`❌ Payment failed: ${pi.id}`);
   }
 
   res.json({ received: true });
 });
 
 // ── GET /orders ───────────────────────────────────────────────
-// Simple admin endpoint to view orders.
-// Protect this with auth middleware in production!
 app.get('/orders', (req, res) => {
   const adminKey = req.headers['x-admin-key'];
   if (adminKey !== process.env.ADMIN_KEY) {
@@ -126,5 +191,6 @@ app.get('/orders', (req, res) => {
 // ── Start server ──────────────────────────────────────────────
 app.listen(PORT, () => {
   console.log(`\n🚀 StickerDrop backend running on http://localhost:${PORT}`);
-  console.log(`   Stripe mode: ${process.env.STRIPE_SECRET_KEY?.startsWith('sk_live') ? '🟢 LIVE' : '🟡 TEST'}\n`);
+  console.log(`   Stripe: ${process.env.STRIPE_SECRET_KEY?.startsWith('sk_live') ? '🟢 LIVE' : '🟡 TEST'}`);
+  console.log(`   Printful: ${PRINTFUL_API_KEY ? '🟢 Connected' : '🔴 No API key'}\n`);
 });
